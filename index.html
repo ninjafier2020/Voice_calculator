@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#101827">
+<title>الحاسبة الصوتية العربية</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--muted:#9fb0c5;--green:#48d597;--blue:#5ba7ff;--red:#ff7474}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#101c30,#080d17);font-family:system-ui,"Noto Naskh Arabic",Tahoma,sans-serif;color:#f4f7fb;min-height:100vh;padding:18px}
+.app{max-width:520px;margin:0 auto}
+header{text-align:center;padding:12px 0 18px}
+h1{font-size:27px;margin:4px 0}
+.sub{color:var(--muted);font-size:14px}
+.panel{background:var(--panel);border:1px solid #26364d;border-radius:22px;padding:18px;box-shadow:0 15px 45px #0005}
+.status{display:flex;align-items:center;justify-content:center;gap:9px;color:var(--muted);font-size:14px;margin-bottom:15px}
+.dot{width:10px;height:10px;border-radius:50%;background:#778397}
+.dot.live{background:var(--green);box-shadow:0 0 12px var(--green)}
+.display{background:#091321;border-radius:16px;padding:18px 16px;margin-bottom:14px;min-height:150px}
+.caption{font-size:13px;color:var(--muted);margin-bottom:8px}
+.expression{font-size:25px;min-height:38px;overflow-wrap:anywhere}
+.result{font-size:35px;color:var(--green);font-weight:750;overflow-wrap:anywhere}
+.spoken{color:#c3d2e4;font-size:15px;margin-top:5px;min-height:24px}
+.mic{width:100%;border:0;border-radius:17px;padding:17px;background:linear-gradient(135deg,#168d68,#35c98d);color:#041b13;font-weight:800;font-size:19px}
+.mic.off{background:#334155;color:#fff}
+.heard{margin:14px 2px 4px;color:var(--muted);font-size:14px;min-height:23px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:15px}
+button.key{border:1px solid #304159;background:#202d40;color:white;border-radius:13px;min-height:54px;font-size:20px;font-weight:650}
+button.key:active,.mic:active{transform:scale(.98)}
+button.op{color:#83bdff;background:#1a304b}
+button.warn{color:#ffaaaa;background:#42252c}
+button.wide{grid-column:span 2}
+.manual{margin-top:17px}
+.manual input{width:100%;padding:14px;border-radius:12px;border:1px solid #35465e;background:#0b1524;color:white;font-size:18px;direction:ltr}
+.hint{font-size:13px;color:var(--muted);line-height:1.8;margin-top:15px}
+.commands{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.tag{background:#202d40;color:#d5e2f2;padding:6px 10px;border-radius:30px;font-size:12px}
+footer{text-align:center;color:#7f91a8;font-size:12px;padding:18px 4px}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+  <div style="font-size:36px">🎙️</div>
+  <h1>الحاسبة الصوتية</h1>
+  <div class="sub">تكلّم، احسب، واسمع النتيجة بالعربية</div>
+</header>
+<section class="panel">
+  <div class="status"><span id="dot" class="dot"></span><span id="status">الميكروفون متوقف</span></div>
+  <div class="display">
+    <div class="caption">العملية الحسابية</div>
+    <div id="expression" class="expression">٠</div>
+    <div class="caption" style="margin-top:14px">الناتج</div>
+    <div id="result" class="result">—</div>
+    <div id="spoken" class="spoken"></div>
+  </div>
+  <button id="mic" class="mic" onclick="toggleMic()">🎤 ابدأ الاستماع</button>
+  <div id="heard" class="heard">ما سمعته: —</div>
+  <div class="grid">
+    <button class="key warn" onclick="clearAll()">مسح الكل</button>
+    <button class="key warn" onclick="deleteLast()">حذف رقم</button>
+    <button class="key op" onclick="undo()">تراجع</button>
+    <button class="key op" onclick="speakResult()">اقرأ الناتج</button>
+    <button class="key" onclick="add('7')">٧</button><button class="key" onclick="add('8')">٨</button><button class="key" onclick="add('9')">٩</button><button class="key op" onclick="add('/')">÷</button>
+    <button class="key" onclick="add('4')">٤</button><button class="key" onclick="add('5')">٥</button><button class="key" onclick="add('6')">٦</button><button class="key op" onclick="add('*')">×</button>
+    <button class="key" onclick="add('1')">١</button><button class="key" onclick="add('2')">٢</button><button class="key" onclick="add('3')">٣</button><button class="key op" onclick="add('-')">−</button>
+    <button class="key" onclick="add('0')">٠</button><button class="key" onclick="add('.')">٫</button><button class="key op" onclick="calculate()">=</button><button class="key op" onclick="add('+')">+</button>
+  </div>
+  <div class="manual">
+    <div class="caption">يمكنك كتابة العملية يدوياً أيضاً</div>
+    <input id="manualInput" inputmode="decimal" placeholder="مثال: 250+150*2" aria-label="العملية الحسابية">
+  </div>
+  <button class="key wide" style="width:100%;margin-top:10px" onclick="useManual()">احسب المكتوب</button>
+  <div class="hint">
+    <b>جرّب أن تقول:</b>
+    <div class="commands">
+      <span class="tag">٢٥٠ زائد ١٥٠</span><span class="tag">اضرب في ٣</span>
+      <span class="tag">اقسم على ٢</span><span class="tag">احسب</span>
+      <span class="tag">احذف آخر رقم</span><span class="tag">تراجع</span>
+      <span class="tag">امسح الكل</span><span class="tag">اقرأ الناتج</span>
+    </div>
+  </div>
+</section>
+<footer>يحتاج الميكروفون إلى إذن من المتصفح. دعم التعرف الصوتي دون إنترنت يختلف حسب الجهاز والمتصفح.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let expr='', lastExpr='', lastValue=null, recognition=null, listening=false, restartTimer=null;
+const arabicDigits={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
+function toArabic(s){return String(s).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[+d]).replace(/\./g,'٫').replace(/\*/g,' × ').replace(/\//g,' ÷ ').replace(/\+/g,' + ').replace(/-/g,' − ')}
+function render(){ $('expression').textContent=expr?toArabic(expr):'٠'; }
+function add(s){lastExpr=expr;expr+=s;render();}
+function clearAll(){lastExpr=expr;expr='';lastValue=null;$('result').textContent='—';$('spoken').textContent='';render();say('تم مسح العملية');}
+function deleteLast(){if(!expr)return;lastExpr=expr;expr=expr.slice(0,-1);render();}
+function undo(){if(lastExpr!==undefined){expr=lastExpr;lastExpr='';render();}}
+function safeEval(source){
+ let s=source.replace(/[٠-٩۰-۹]/g,d=>arabicDigits[d]).replace(/٫/g,'.').replace(/,/g,'');
+ if(!s || !/^[0-9+\-*/().\s]+$/.test(s)) throw Error('bad');
+ let i=0;
+ function factor(){while(s[i]===' ')i++;if(s[i]==='+'||s[i]==='-'){let sign=s[i++];return (sign==='-'?-1:1)*factor();}
+  if(s[i]==='('){i++;let v=addsub();while(s[i]===' ')i++;if(s[i++]!==')')throw Error('paren');return v;}
+  let start=i;while(/[0-9.]/.test(s[i]||'')&&i<s.length)i++;if(start===i)throw Error('number');let n=Number(s.slice(start,i));if(!Number.isFinite(n))throw Error('number');return n;}
+ function mul(){let v=factor();while(true){while(s[i]===' ')i++;if(s[i]==='*'||s[i]==='/'){let op=s[i++],r=factor();v=op==='*'?v*r:v/r;}else break;}return v;}
+ function addsub(){let v=mul();while(true){while(s[i]===' ')i++;if(s[i]==='+'||s[i]==='-'){let op=s[i++],r=mul();v=op==='+'?v+r:v-r;}else break;}return v;}
+ let out=addsub();while(s[i]===' ')i++;if(i!==s.length||!Number.isFinite(out))throw Error('bad');return out;
+}
+function numberWords(n){
+ if(!Number.isFinite(n))return 'النتيجة غير صالحة';
+ if(n===0)return 'صفر';
+ if(!Number.isInteger(n))return 'الناتج ' + new Intl.NumberFormat('ar-EG',{maximumFractionDigits:6}).format(n);
+ const ones=['','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة'];
+ const teens=['عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'];
+ const tens=['','','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'];
+ const hundreds=['','مائة','مائتان','ثلاثمائة','أربعمائة','خمسمائة','ستمائة','سبعمائة','ثمانمائة','تسعمائة'];
+ function under1000(x){let h=Math.floor(x/100),r=x%100,parts=[];if(h)parts.push(hundreds[h]);if(r>=10&&r<20)parts.push(teens[r-10]);else{let u=r%10,t=Math.floor(r/10);if(u&&t)parts.push(ones[u]+' و'+tens[t]);else if(t)parts.push(tens[t]);else if(u)parts.push(ones[u]);}return parts.join(' و');}
+ let sign=n<0?'سالب ':'',x=Math.abs(n);if(x>999999)return sign+new Intl.NumberFormat('ar-EG').format(x);
+ let thousands=Math.floor(x/1000),rest=x%1000,parts=[];
+ if(thousands){if(thousands===1)parts.push('ألف');else if(thousands===2)parts.push('ألفان');else parts.push(under1000(thousands)+' ألف');}
+ if(rest)parts.push(under1000(rest));
+ return sign+parts.join(' و');
+}
+function calculate(){
+ try{let v=safeEval(expr);lastValue=v;$('result').textContent=new Intl.NumberFormat('ar-EG',{maximumFractionDigits:8}).format(v);let words=numberWords(v);$('spoken').textContent=words;say(words);}
+ catch(e){$('result').textContent='راجع العملية';$('spoken').textContent='العملية غير مكتملة أو غير صحيحة';say('العملية غير مكتملة أو غير صحيحة');}
+}
+function useManual(){lastExpr=expr;expr=$('manualInput').value;render();calculate();}
+function say(text){
+ if(!('speechSynthesis'in window)){return;}
+ speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';u.rate=.88;
+ let voices=speechSynthesis.getVoices();let ar=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith('ar'));if(ar)u.voice=ar;
+ speechSynthesis.speak(u);
+}
+function speakResult(){if(lastValue===null){say('لا يوجد ناتج بعد');return;}say(numberWords(lastValue));}
+function normalizeSpeech(t){
+ return t.toLowerCase().replace(/[٠-٩۰-۹]/g,d=>arabicDigits[d]||d)
+ .replace(/زائد|جمع/g,' + ').replace(/ناقص|اطرح|طرح/g,' - ')
+ .replace(/مضروب في|اضرب في|ضرب في|في/g,' * ')
+ .replace(/قسمة على|اقسم على|على/g,' / ')
+ .replace(/فاصلة/g,'.').replace(/يساوي/g,' احسب ')
+ .replace(/[،,]/g,' ');
+}
+const wordNums={'صفر':'0','واحد':'1','واحدة':'1','اثنين':'2','اتنين':'2','اثنان':'2','تنين':'2','ثلاثة':'3','تلاتة':'3','اربعة':'4','أربعة':'4','خمسة':'5','ستة':'6','سبعة':'7','تمانية':'8','ثمانية':'8','تسعة':'9','عشرة':'10','عشرين':'20','ثلاثين':'30','اربعين':'40','أربعين':'40','خمسين':'50','ستين':'60','سبعين':'70','تمانين':'80','ثمانين':'80','تسعين':'90','مائة':'100','مية':'100','مائتين':'200','مئتين':'200','تلتمية':'300','ثلاثمائة':'300','اربعمائة':'400','أربعمائة':'400','خمسمائة':'500','خمسمية':'500','الف':'1000','ألف':'1000'};
+function wordsToDigits(s){return s.split(/\s+/).map(w=>wordNums[w]??w).join(' ');}
+function handleSpeech(raw){
+ $('heard').textContent='ما سمعته: '+raw;
+ let s=wordsToDigits(normalizeSpeech(raw)).trim();
+ if(/امسح الكل|امسح كل|ابدأ من جديد|صفر الحاسبة/.test(s)){clearAll();return;}
+ if(/احذف آخر رقم|امسح آخر رقم|احذف الرقم الأخير|حذف رقم/.test(s)){deleteLast();return;}
+ if(/تراجع|ارجع خطوة|الغاء اخر/.test(s)){undo();return;}
+ if(/اقرأ الناتج|انطق الناتج|قول الناتج/.test(s)){speakResult();return;}
+ if(/احسب|الناتج/.test(s)){calculate();return;}
+ // Extract only numbers/operators; if phrase says "اضرب في 3", apply operator to current expression.
+ let cleaned=s.replace(/[^0-9.+*/()\-]/g,'');
+ if(cleaned){lastExpr=expr;expr+=cleaned;render();}
+ else say('لم أفهم الرقم، حاول مرة أخرى');
+}
+function setStatus(text,on){$('status').textContent=text;$('dot').classList.toggle('live',!!on);$('mic').classList.toggle('off',!on);$('mic').textContent=on?'🎙️ إيقاف الاستماع':'🎤 ابدأ الاستماع';}
+function startMic(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$('status').textContent='المتصفح لا يدعم التعرف الصوتي';say('المتصفح لا يدعم التعرف الصوتي');return;}
+ recognition=new SR();recognition.lang='ar-EG';recognition.continuous=false;recognition.interimResults=true;recognition.maxAlternatives=3;
+ recognition.onstart=()=>setStatus('الميكروفون يستمع',true);
+ recognition.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){let t=e.results[i][0].transcript;if(e.results[i].isFinal)handleSpeech(t);else interim=t;}if(interim)$('heard').textContent='أسمع الآن: '+interim;};
+ recognition.onerror=e=>{if(e.error==='not-allowed'){listening=false;setStatus('يجب السماح بالميكروفون',false);} };
+ recognition.onend=()=>{if(listening){setStatus('يعيد تشغيل الاستماع...',true);restartTimer=setTimeout(()=>{try{recognition.start();}catch(e){}},350);}else setStatus('الميكروفون متوقف',false);};
+ listening=true;try{recognition.start();}catch(e){listening=false;setStatus('تعذر تشغيل الميكروفون',false);}
+}
+function stopMic(){listening=false;clearTimeout(restartTimer);try{recognition&&recognition.stop();}catch(e){}setStatus('الميكروفون متوقف',false);}
+function toggleMic(){if(listening)stopMic();else startMic();}
+if('speechSynthesis'in window)speechSynthesis.onvoiceschanged=()=>{};
+render();
+</script>
+</body>
+</html>
